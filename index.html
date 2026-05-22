@@ -1,0 +1,1910 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Escola Municipal de Música SP - Sistema de Acervo</title>
+    <!-- Bibliotecas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #e94560;
+            --primary-dark: #c42e4a;
+            --secondary: #0f3460;
+            --dark: #1a1a2e;
+            --darker: #16213e;
+            --text: #d0d0d0;
+            --text-light: #fff;
+            --success: #27ae60;
+            --warning: #f39c12;
+            --danger: #c0392b;
+            --info: #3498db;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--dark) 0%, var(--darker) 100%);
+            min-height: 100vh;
+            padding: 15px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .login-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--dark) 0%, var(--darker) 100%);
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .login-card {
+            background: var(--dark);
+            border-radius: 20px;
+            padding: 40px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            border: 1px solid var(--primary);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+        .login-card h1 { color: var(--primary); margin-bottom: 10px; }
+        .login-card p { color: var(--text); margin-bottom: 30px; }
+        .login-card input {
+            width: 100%;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            background: var(--darker);
+            border: 1px solid var(--secondary);
+            border-radius: 10px;
+            color: var(--text-light);
+            font-size: 16px;
+        }
+        .login-card input:focus { outline: none; border-color: var(--primary); }
+        .login-card button {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .login-card button:hover { background: var(--primary-dark); transform: translateY(-2px); }
+        .error-msg { color: var(--danger); margin-top: 15px; font-size: 14px; }
+        .header {
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--dark) 100%);
+            border-radius: 15px;
+            padding: 20px 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .header h1 { color: var(--primary); font-size: clamp(20px, 5vw, 28px); }
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: var(--darker);
+            padding: 8px 20px;
+            border-radius: 10px;
+        }
+        .user-info span { color: var(--text-light); }
+        .logout-btn {
+            background: var(--danger);
+            border: none;
+            padding: 5px 15px;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+        }
+        .header-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .clock-box, .total-box {
+            background: var(--darker);
+            padding: 8px 20px;
+            border-radius: 10px;
+        }
+        .clock-box {
+            font-family: 'Courier New', monospace;
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--primary);
+            border: 1px solid var(--primary);
+        }
+        .total-box span { color: var(--primary); font-weight: bold; font-size: 24px; }
+        .sync-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--darker);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+        .search-bar {
+            background: var(--dark);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .search-input-group input {
+            width: 100%;
+            padding: 12px 20px;
+            background: var(--darker);
+            border: 2px solid var(--secondary);
+            border-radius: 10px;
+            color: var(--text-light);
+            font-size: 16px;
+        }
+        .filter-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 6px 14px;
+            background: var(--secondary);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .filter-btn.active, .filter-btn:hover { background: var(--primary); }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-secondary { background: var(--secondary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-info { background: var(--info); color: white; }
+        .btn-sm { padding: 5px 10px; font-size: 11px; }
+        .btn:hover { transform: translateY(-2px); opacity: 0.9; }
+        .table-container {
+            background: var(--dark);
+            border-radius: 15px;
+            overflow-x: auto;
+            max-height: 450px;
+            overflow-y: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 850px;
+        }
+        th {
+            background: var(--secondary);
+            color: white;
+            padding: 12px 10px;
+            text-align: left;
+            font-size: 13px;
+            position: sticky;
+            top: 0;
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #2c2c3e;
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+        }
+        tr:hover td { background: #252540; }
+        tr.selected td { background: #2c2c5e; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        .modal-content {
+            background: var(--dark);
+            border-radius: 20px;
+            width: 100%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 25px;
+            border: 1px solid var(--primary);
+            text-align: center;
+        }
+        .qr-container {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 15px;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #2c2c3e;
+        }
+        .modal-header h2 { color: var(--primary); font-size: 20px; }
+        .close-modal { background: none; border: none; color: white; font-size: 28px; cursor: pointer; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: var(--primary); font-weight: bold; font-size: 13px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            background: var(--darker);
+            border: 1px solid var(--secondary);
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary); }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+        .modal-buttons { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+        .search-result { text-align: right; margin-top: 10px; font-size: 12px; color: var(--text); }
+        .backup-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--dark);
+            border-radius: 12px;
+            padding: 10px 15px;
+            display: flex;
+            gap: 10px;
+            z-index: 500;
+            border: 1px solid var(--primary);
+            flex-wrap: wrap;
+        }
+        .qr-code-cell { text-align: center; cursor: pointer; }
+        .qr-icon { font-size: 18px; color: var(--primary); }
+        .admin-section {
+            background: var(--dark);
+            border-radius: 15px;
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid var(--secondary);
+            display: none;
+        }
+        .admin-title {
+            color: var(--primary);
+            font-size: 16px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .admin-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        .admin-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid #2c2c3e;
+        }
+        .admin-item:hover { background: #252540; }
+        .admin-name { color: var(--text-light); flex: 1; text-align: left; }
+        .admin-actions { display: flex; gap: 8px; }
+        .admin-actions button { background: none; border: none; cursor: pointer; font-size: 16px; padding: 5px; }
+        .admin-search { margin-bottom: 15px; }
+        .admin-search input {
+            width: 100%;
+            padding: 10px;
+            background: var(--darker);
+            border: 1px solid var(--secondary);
+            border-radius: 8px;
+            color: white;
+        }
+        .btn-group { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        
+        .status-publico { background: #27ae60; color: white; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; display: inline-block; }
+        .status-protegido { background: #e74c3c; color: white; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; display: inline-block; }
+        .status-atencao { background: #f39c12; color: white; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: bold; display: inline-block; }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #fff;
+            border-top: 2px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .search-person-btn {
+            background: var(--info);
+            border: none;
+            border-radius: 8px;
+            padding: 0 12px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 8px;
+        }
+        .composer-search-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .composer-search-group input { flex: 1; }
+        
+        /* Exclusão em Lote */
+        .select-checkbox {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+        .batch-actions {
+            background: var(--darker);
+            border-radius: 10px;
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .batch-actions.show {
+            display: flex;
+        }
+        .batch-count {
+            background: var(--primary);
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        .select-all-checkbox {
+            margin-right: 5px;
+        }
+        .btn-batch {
+            background: var(--danger);
+            padding: 8px 16px;
+            font-size: 12px;
+        }
+        .btn-batch:hover {
+            background: #a93226;
+        }
+        
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .header { padding: 15px; }
+            .action-buttons { justify-content: center; }
+            .btn { padding: 8px 12px; font-size: 11px; }
+            .form-row, .form-row-3 { grid-template-columns: 1fr; }
+            .backup-panel { bottom: 10px; right: 10px; padding: 6px 10px; }
+            th, td { font-size: 11px; padding: 8px 6px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loginScreen" class="login-screen">
+        <div class="login-card">
+            <h1>🎵 Acervo Escola de Música SP</h1>
+            <p>Sistema de Acervo</p>
+            <input type="text" id="loginUser" placeholder="Usuário" value="">
+            <input type="password" id="loginPass" placeholder="Senha" value="">
+            <button id="btnLogin">Entrar</button>
+            <div id="loginError" class="error-msg"></div>
+        </div>
+    </div>
+
+    <div id="mainContent" style="display: none;">
+        <div class="container">
+            <div class="header">
+                <div class="header-top">
+                    <h1>🎵 Acervo Escola Municipal de Música SP</h1>
+                    <div class="user-info">
+                        <span id="userName">Admin</span>
+                        <div class="sync-status">
+                            <span id="syncIndicator">☁️</span>
+                            <span id="syncText">Sincronizado</span>
+                        </div>
+                        <button class="logout-btn" id="btnLogout">Sair</button>
+                    </div>
+                </div>
+                <div class="header-stats">
+                    <div class="clock-box" id="relogio">00:00:00</div>
+                    <div class="total-box">Total de Obras: &nbsp<span id="totalObras">0</span></div>
+                </div>
+            </div>
+
+            <div class="search-bar">
+                <div class="search-input-group">
+                    <input type="text" id="pesquisaInput" placeholder="🔍 Pesquisar por título, compositor, editora, grupo, pasta...">
+                </div>
+                <div class="filter-buttons">
+                    <button class="filter-btn active" data-filtro="todos">📚 Todos</button>
+                    <button class="filter-btn" data-filtro="compositor">🎼 Compositor</button>
+                    <button class="filter-btn" data-filtro="editora">🏢 Editora</button>
+                    <button class="filter-btn" data-filtro="grupo">🎭 Grupo</button>
+                    <button class="filter-btn" data-filtro="pasta">📤 Pasta</button>
+                    <button class="filter-btn" data-filtro="status">⚖️ Status ECAD</button>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-secondary" id="btnGerenciarCompositores">🎼 Gerenciar Compositores</button>
+                <button class="btn btn-secondary" id="btnGerenciarEditoras">🏢 Gerenciar Editoras</button>
+                <button class="btn btn-secondary" id="btnGerenciarGrupos">🎭 Gerenciar Grupos</button>
+                <button class="btn btn-secondary" id="btnGerenciarPastas">📂 Gerenciar Pastas</button>
+            </div>
+
+            <div id="adminSectionCompositores" class="admin-section">
+                <div class="admin-title"><span>🎼</span> Gerenciar Compositores<button class="btn btn-secondary btn-sm btnToggleAdmin" data-target="compositores" style="margin-left: auto;">🔽 Fechar</button></div>
+                <div class="admin-search"><input type="text" id="pesquisaCompositor" placeholder="🔍 Pesquisar compositor..."></div>
+                <div class="action-buttons" style="margin-bottom: 10px;">
+                    <button class="btn btn-primary btn-sm" id="btnNovoCompositor">➕ Novo Compositor</button>
+                    <button class="btn btn-success btn-sm" id="btnImportarCompositores">📥 Importar Lista</button>
+                    <button class="btn btn-warning btn-sm" id="btnExportarCompositores">📤 Exportar Lista</button>
+                </div>
+                <div id="listaCompositores" class="admin-list"></div>
+            </div>
+
+            <div id="adminSectionEditoras" class="admin-section">
+                <div class="admin-title"><span>🏢</span> Gerenciar Editoras<button class="btn btn-secondary btn-sm btnToggleAdmin" data-target="editoras" style="margin-left: auto;">🔽 Fechar</button></div>
+                <div class="admin-search"><input type="text" id="pesquisaEditora" placeholder="🔍 Pesquisar editora..."></div>
+                <div class="action-buttons" style="margin-bottom: 10px;">
+                    <button class="btn btn-primary btn-sm" id="btnNovaEditora">➕ Nova Editora</button>
+                    <button class="btn btn-success btn-sm" id="btnImportarEditoras">📥 Importar Lista</button>
+                    <button class="btn btn-warning btn-sm" id="btnExportarEditoras">📤 Exportar Lista</button>
+                </div>
+                <div id="listaEditoras" class="admin-list"></div>
+            </div>
+
+            <div id="adminSectionGrupos" class="admin-section">
+                <div class="admin-title"><span>🎭</span> Gerenciar Grupos<button class="btn btn-secondary btn-sm btnToggleAdmin" data-target="grupos" style="margin-left: auto;">🔽 Fechar</button></div>
+                <div class="admin-search"><input type="text" id="pesquisaGrupo" placeholder="🔍 Pesquisar grupo..."></div>
+                <div class="action-buttons" style="margin-bottom: 10px;">
+                    <button class="btn btn-primary btn-sm" id="btnNovoGrupo">➕ Novo Grupo</button>
+                    <button class="btn btn-success btn-sm" id="btnImportarGrupos">📥 Importar Lista</button>
+                    <button class="btn btn-warning btn-sm" id="btnExportarGrupos">📤 Exportar Lista</button>
+                </div>
+                <div id="listaGrupos" class="admin-list"></div>
+            </div>
+
+            <div id="adminSectionPastas" class="admin-section">
+                <div class="admin-title"><span>📂</span> Gerenciar Pastas<button class="btn btn-secondary btn-sm btnToggleAdmin" data-target="pastas" style="margin-left: auto;">🔽 Fechar</button></div>
+                <div class="admin-search"><input type="text" id="pesquisaPasta" placeholder="🔍 Pesquisar pasta..."></div>
+                <div class="action-buttons" style="margin-bottom: 10px;">
+                    <button class="btn btn-primary btn-sm" id="btnNovaPasta">➕ Nova Pasta</button>
+                    <button class="btn btn-success btn-sm" id="btnImportarPastas">📥 Importar Lista</button>
+                    <button class="btn btn-warning btn-sm" id="btnExportarPastas">📤 Exportar Lista</button>
+                </div>
+                <div id="listaPastas" class="admin-list"></div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-secondary" id="btnSelecionarLote" style="background: #3498db;">☑️ Selecionar Lote</button>
+                <button class="btn btn-primary" id="btnNovo">➕ Novo</button>
+                <button class="btn btn-secondary" id="btnEditar">✏️ Editar</button>
+                <button class="btn btn-danger" id="btnExcluir">🗑️ Excluir</button>
+                <button class="btn btn-success" id="btnRelatorioPDF">📄 PDF</button>
+                <button class="btn btn-warning" id="btnImportarMateriais">📥 Importar Lista</button>
+                <button class="btn btn-secondary" id="btnSyncCloud">☁️ Sincronizar</button>
+                <button class="btn btn-secondary admin-only" id="btnGerenciarUsuarios" style="display: none;">👥 Usuários</button>
+            </div>
+
+            <div class="table-container">
+                <table id="tabelaMateriais">
+                    <thead>
+                        <tr><th>ID</th><th>Tombo</th><th>Título</th><th>Compositor</th><th>Pasta</th><th>Editora</th><th>Grupo</th><th>Status ECAD</th><th>QR Code</th></tr>
+                    </thead>
+                    <tbody id="tabelaCorpo"></tbody>
+                </table>
+            </div>
+            
+            <!-- Barra de ações em lote -->
+            <div id="batchActions" class="batch-actions">
+                <div>
+                    <label style="color: white;">
+                        <input type="checkbox" id="selectAllCheckbox" class="select-all-checkbox"> Selecionar Todos
+                    </label>
+                </div>
+                <div class="batch-count" id="batchCount">0 selecionados</div>
+                <button class="btn btn-danger btn-batch" id="btnExcluirSelecionados">🗑️ Excluir Selecionados</button>
+                <button class="btn btn-secondary" id="btnCancelarSelecao">❌ Cancelar</button>
+            </div>
+            
+            <br><div><i><b>&nbspElaborado por:&nbsp</b></i></div>
+            <style>@keyframes piscar{0%{opacity:1}50%{opacity:0}100%{opacity:1}}</style>
+            <div><i style="animation:piscar 1s infinite;"><b>&nbsp"Leandro J. Silva"&nbsp</b></i></div>
+            <div class="search-result" id="resultadoContador">0 resultados encontrados</div>
+        </div>
+        <div class="backup-panel">
+            <button class="btn btn-secondary" id="btnBackupLocal">💾 Backup Local</button>
+            <button class="btn btn-secondary" id="btnRestaurar">🔄 Restaurar</button>
+        </div>
+    </div>
+
+    <!-- MODAIS -->
+    <div id="modalCadastro" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitulo">📝 Cadastrar Material</h2>
+                <button class="close-modal" id="fecharModal">&times;</button>
+            </div>
+            <form id="formMaterial">
+                <div class="form-row">
+                    <div class="form-group"><label>ID</label><input type="text" id="id" readonly></div>
+                    <div class="form-group"><label>Tombo</label><input type="text" id="tombo" required></div>
+                </div>
+                <div class="form-group"><label>Título *</label><input type="text" id="titulo" required></div>
+                <div class="form-group">
+                    <label>Compositor</label>
+                    <div class="composer-search-group">
+                        <select id="compositor" style="flex: 1;"></select>
+                        <button type="button" class="search-person-btn" id="btnBuscarCompositor">🌐 Buscar</button>
+                    </div>
+                </div>
+                <div class="form-row-3">
+                    <div class="form-group"><label>🎂 Nascimento</label><input type="text" id="compositorBirth" placeholder="Ano" readonly style="background:#2c2c3e;"></div>
+                    <div class="form-group"><label>⚰️ Falecimento</label><input type="text" id="compositorDeath" placeholder="Ano" readonly style="background:#2c2c3e;"></div>
+                    <div class="form-group"><label>⚖️ Status</label><input type="text" id="compositorStatus" readonly style="background:#2c2c3e;"></div>
+                </div>
+                <div class="form-group"><label>Pasta/Categoria</label><select id="categoria"></select></div>
+                <div class="form-group"><label>Editora</label><select id="editora"></select></div>
+                <div class="form-group"><label>Grupo</label><select id="grupo"></select></div>
+                <div class="form-group"><label>Observações</label><textarea id="obs" rows="3"></textarea></div>
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-secondary" id="btnCancelarModal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">💾 Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modalQR" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📱 QR Code da Obra</h2>
+                <button class="close-modal" id="fecharModalQR">&times;</button>
+            </div>
+            <div id="qrInfo">
+                <p id="qrTitulo" style="color:white;margin-bottom:10px;"></p>
+                <div class="qr-container" id="qrCodeContainer"></div>
+                <p style="color:#a0a0a0;margin-top:10px;">Escaneie o QR Code</p>
+                <button class="btn btn-primary" id="btnDownloadQR" style="margin-top:15px;">💾 Baixar QR Code</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalObservacoes" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📝 Observações da Obra</h2>
+                <button class="close-modal" id="fecharModalObservacoes">&times;</button>
+            </div>
+            <div id="obsInfo">
+                <p id="obsTitulo" style="color: var(--primary); font-weight: bold; margin-bottom: 15px;"></p>
+                <div style="background: var(--darker); padding: 15px; border-radius: 10px; text-align: left;">
+                    <p id="obsTexto" style="color: white; line-height: 1.5;"></p>
+                </div>
+                <div style="margin-top: 15px; text-align: left;">
+                    <p><strong>📋 ID:</strong> <span id="obsId"></span></p>
+                    <p><strong>🔢 Tombo:</strong> <span id="obsTombo"></span></p>
+                    <p><strong>📁 Pasta:</strong> <span id="obsPasta"></span></p>
+                    <p><strong>🎭 Grupo:</strong> <span id="obsGrupo"></span></p>
+                    <p><strong>⚖️ Status ECAD:</strong> <span id="obsStatus"></span></p>
+                </div>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn btn-secondary" id="btnFecharObs">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalCompositor" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modalCompositorTitulo">🎼 Novo Compositor</h2><button class="close-modal" id="fecharModalCompositor">&times;</button></div>
+    <form id="formCompositor"><div class="form-group"><label>Nome do Compositor</label><input type="text" id="nomeCompositor" required placeholder="Ex: BEETHOVEN, Ludwig Van (1770 - 1827)"></div>
+    <div class="form-group"><label>Período / Estilo (opcional)</label><input type="text" id="periodoCompositor" placeholder="Ex: Clássico, Barroco, Romântico"></div>
+    <div class="modal-buttons"><button type="button" class="btn btn-secondary" id="btnCancelarCompositor">Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar Compositor</button></div></form></div></div>
+
+    <div id="modalEditora" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modalEditoraTitulo">🏢 Nova Editora</h2><button class="close-modal" id="fecharModalEditora">&times;</button></div>
+    <form id="formEditora"><div class="form-group"><label>Nome da Editora</label><input type="text" id="nomeEditora" required placeholder="Ex: Universal Edition"></div>
+    <div class="form-group"><label>País / Cidade (opcional)</label><input type="text" id="localEditora" placeholder="Ex: Alemanha"></div>
+    <div class="modal-buttons"><button type="button" class="btn btn-secondary" id="btnCancelarEditora">Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar Editora</button></div></form></div></div>
+
+    <div id="modalGrupo" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modalGrupoTitulo">🎭 Novo Grupo</h2><button class="close-modal" id="fecharModalGrupo">&times;</button></div>
+    <form id="formGrupo"><div class="form-group"><label>Nome do Grupo</label><input type="text" id="nomeGrupo" required placeholder="Ex: Orquestra Sinfônica"></div>
+    <div class="form-group"><label>Tipo / Descrição (opcional)</label><input type="text" id="tipoGrupo" placeholder="Ex: Orquestral"></div>
+    <div class="modal-buttons"><button type="button" class="btn btn-secondary" id="btnCancelarGrupo">Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar Grupo</button></div></form></div></div>
+
+    <div id="modalPasta" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modalPastaTitulo">📂 Nova Pasta</h2><button class="close-modal" id="fecharModalPasta">&times;</button></div>
+    <form id="formPasta"><div class="form-group"><label>Código da Pasta</label><input type="text" id="codigoPasta" required placeholder="Ex: A0001"></div>
+    <div class="form-group"><label>Descrição (opcional)</label><input type="text" id="descricaoPasta" placeholder="Ex: Sinfonias"></div>
+    <div class="modal-buttons"><button type="button" class="btn btn-secondary" id="btnCancelarPasta">Cancelar</button><button type="submit" class="btn btn-primary">💾 Salvar Pasta</button></div></form></div></div>
+
+    <div id="modalUsuarios" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>👥 Gerenciar Usuários</h2>
+                <button class="close-modal" id="fecharModalUsuarios">&times;</button>
+            </div>
+            <div style="margin-bottom: 20px;">
+                <button class="btn btn-primary" id="btnNovoUsuario" style="width: 100%;">➕ Novo Usuário</button>
+            </div>
+            <div class="table-container">
+                <table style="width: 100%;">
+                    <thead><tr><th>ID</th><th>Nome</th><th>Login</th><th>Tipo</th><th>Ações</th></tr></thead>
+                    <tbody id="tabelaUsuarios"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalFormUsuario" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalUsuarioTitulo">👤 Novo Usuário</h2>
+                <button class="close-modal" id="fecharModalFormUsuario">&times;</button>
+            </div>
+            <form id="formUsuario">
+                <input type="hidden" id="usuarioEditId" value="">
+                <div class="form-group"><label>Nome completo *</label><input type="text" id="usuarioNome" required placeholder="Ex: João da Silva"></div>
+                <div class="form-group"><label>Login *</label><input type="text" id="usuarioLogin" required placeholder="Ex: joao.silva"></div>
+                <div class="form-group"><label>Senha *</label><input type="password" id="usuarioSenha" required placeholder="Digite a senha"></div>
+                <div class="form-group"><label>Tipo de usuário</label>
+                    <select id="usuarioTipo">
+                        <option value="user">👤 Usuário Comum</option>
+                        <option value="admin">👑 Administrador - Leandro</option>
+                    </select>
+                </div>
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-secondary" id="btnCancelarUsuario">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">💾 Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+
+
+        // ============ CONFIGURAÇÕES FIREBASE ============
+
+
+        const firebaseConfig = {
+            apiKey: "SEU_API_KEY",
+            authDomain: "SEU_AUTH_DOMAIN",
+            projectId: "SEU_PROJECT_ID",
+            storageBucket: "SEU_STORAGE_BUCKET",
+            messagingSenderId: "SEU_SENDER_ID",
+            appId: "SEU_APP_ID"
+        };
+        
+        let db = null, syncEnabled = false;
+        function initFirebase() {
+            if (firebaseConfig.apiKey !== "SEU_API_KEY") {
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.firestore();
+                syncEnabled = true;
+                document.getElementById('syncText').innerHTML = 'Cloud ON';
+                document.getElementById('syncIndicator').innerHTML = '☁️✅';
+            } else {
+                document.getElementById('syncText').innerHTML = 'Modo Local';
+                document.getElementById('syncIndicator').innerHTML = '💾';
+            }
+        }
+
+
+        // ============ VARIÁVEIS GLOBAIS ============
+
+        let materiais = [], currentUser = null, selectedId = null, editandoId = null;
+        let termoPesquisa = '', filtroAtual = 'todos';
+        let compositores = [], editoras = [], grupos = [], pastas = [];
+        let compositoresDatabase = {};
+        let modoSelecao = false;
+        let itemsSelecionados = new Set();
+
+
+        // ============ DADOS INICIAIS ============
+
+        const pastasIniciais = ["A0001","A0002","A0003","A0004","A0005","A0006","A0007","A0008","A0009","A0010"];
+        const compositoresIniciais = ["BEETHOVEN, Ludwig Van (1770 - 1827)","MOZART, Wolfgang Amadeus (1756 - 1791)","BACH, Johann Sebastian (1685 - 1750)","VIVALDI, Antonio (1678 - 1741)","TCHAIKOVSKY, Piotr (1840 - 1893)","BRAHMS, Johannes (1833 - 1897)"];
+        const editorasIniciais = ["Outros","Universal Edition","Boosey & Hawkes","Schott Music","Peters Edition","Ricordi","Dover Publications"];
+        const gruposIniciais = ["Orquestra Sinfônica Infanto Juvenil","Orquestra Sinfônica Jovem","Banda Sinfônica","Coral Jovem","Coral Infanto Juvenil","Ensemble"];
+
+        const compositoresDatasIniciais = {
+            "BEETHOVEN, Ludwig Van (1770 - 1827)": { birth: 1770, death: 1827 },
+            "MOZART, Wolfgang Amadeus (1756 - 1791)": { birth: 1756, death: 1791 },
+            "BACH, Johann Sebastian (1685 - 1750)": { birth: 1685, death: 1750 },
+            "VIVALDI, Antonio (1678 - 1741)": { birth: 1678, death: 1741 },
+            "TCHAIKOVSKY, Piotr (1840 - 1893)": { birth: 1840, death: 1893 },
+            "BRAHMS, Johannes (1833 - 1897)": { birth: 1833, death: 1897 }
+        };
+
+        function calcularStatusECAD(deathYear) {
+            const currentYear = new Date().getFullYear();
+            if (!deathYear || deathYear === null || deathYear === undefined) {
+                return { text: "🔒 Protegido", class: "status-protegido", message: "Compositor vivo" };
+            }
+            const yearsSinceDeath = currentYear - deathYear;
+            if (yearsSinceDeath >= 70) {
+                return { text: "✅ Domínio Público", class: "status-publico", message: `Faleceu em ${deathYear}` };
+            }
+            return { text: "🔒 Protegido", class: "status-protegido", message: `Protegido` };
+        }
+
+        function extrairNomeBusca(nomeCompleto) {
+            let nome = nomeCompleto.replace(/\s*\([^)]*\)\s*$/, '');
+            if (nome.includes(',')) {
+                const partes = nome.split(',');
+                if (partes.length >= 2) {
+                    const sobrenome = partes[0].trim();
+                    const primeiroNome = partes[1].trim();
+                    nome = `${primeiroNome} ${sobrenome}`;
+                }
+            }
+            return nome.trim().replace(/\s+/g, ' ');
+        }
+
+        async function buscarCompositorWiki(composerName) {
+            const btn = document.getElementById('btnBuscarCompositor');
+            if (!btn) return;
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="loading-spinner"></span> Buscando...';
+            btn.disabled = true;
+            
+            try {
+                const nomeBusca = extrairNomeBusca(composerName);
+                if (!nomeBusca || nomeBusca.length < 3) {
+                    alert('Nome inválido para busca!');
+                    return;
+                }
+                
+                let birth = null, death = null;
+                const url = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(nomeBusca)}&language=pt&format=json&origin=*`;
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.search && data.search.length > 0) {
+                    const entityId = data.search[0].id;
+                    const claimsUrl = `https://www.wikidata.org/wiki/Special:EntityData/${entityId}.json`;
+                    const claimsResponse = await fetch(claimsUrl);
+                    const claimsData = await claimsResponse.json();
+                    const claims = claimsData.entities[entityId].claims;
+                    
+                    if (claims.P569) {
+                        const birthData = claims.P569[0].mainsnak.datavalue.value;
+                        birth = parseInt(birthData.time.substring(1, 5));
+                    }
+                    if (claims.P570) {
+                        const deathData = claims.P570[0].mainsnak.datavalue.value;
+                        death = parseInt(deathData.time.substring(1, 5));
+                    }
+                }
+                
+                if (birth || death) {
+                    document.getElementById('compositorBirth').value = birth || '';
+                    document.getElementById('compositorDeath').value = death || '';
+                    const status = calcularStatusECAD(death);
+                    document.getElementById('compositorStatus').value = status.text;
+                    compositoresDatabase[composerName] = { birth: birth, death: death };
+                    localStorage.setItem('compositoresDatabase', JSON.stringify(compositoresDatabase));
+                    alert(`✅ Dados carregados! Nasc: ${birth || '?'} | Falec: ${death || 'Vivo'}`);
+                } else {
+                    alert(`⚠️ "${nomeBusca}" não encontrado.`);
+                }
+            } catch (error) {
+                alert('❌ Erro na busca!');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function obterDadosCompositor(nomeCompositor) {
+            const saved = localStorage.getItem('compositoresDatabase');
+            if (saved) {
+                const db = JSON.parse(saved);
+                return db[nomeCompositor] || { birth: null, death: null };
+            }
+            return compositoresDatasIniciais[nomeCompositor] || { birth: null, death: null };
+        }
+
+        function carregarPastas() {
+            const s = localStorage.getItem('pastasMusicais');
+            pastas = s ? JSON.parse(s) : [...pastasIniciais];
+            localStorage.setItem('pastasMusicais', JSON.stringify(pastas));
+            const select = document.getElementById('categoria');
+            if (select) {
+                const v = select.value;
+                select.innerHTML = '<option value="">Selecione...</option>';
+                pastas.forEach(p => { select.innerHTML += `<option value="${p}">${p}</option>`; });
+                if (v && pastas.includes(v)) select.value = v;
+            }
+        }
+        
+        function carregarCompositores() {
+            const s = localStorage.getItem('compositoresMusicais');
+            compositores = s ? JSON.parse(s) : [...compositoresIniciais];
+            localStorage.setItem('compositoresMusicais', JSON.stringify(compositores));
+            const select = document.getElementById('compositor');
+            if (select) {
+                const v = select.value;
+                select.innerHTML = '<option value="">Selecione...</option>';
+                compositores.forEach(c => { select.innerHTML += `<option value="${c}">${c}</option>`; });
+                if (v && compositores.includes(v)) select.value = v;
+            }
+        }
+        
+        function carregarEditoras() {
+            const s = localStorage.getItem('editorasMusicais');
+            editoras = s ? JSON.parse(s) : [...editorasIniciais];
+            localStorage.setItem('editorasMusicais', JSON.stringify(editoras));
+            const select = document.getElementById('editora');
+            if (select) {
+                const v = select.value;
+                select.innerHTML = '<option value="">Selecione...</option>';
+                editoras.forEach(e => { select.innerHTML += `<option value="${e}">${e}</option>`; });
+                if (v && editoras.includes(v)) select.value = v;
+            }
+        }
+        
+        function carregarGrupos() {
+            const s = localStorage.getItem('gruposMusicais');
+            grupos = s ? JSON.parse(s) : [...gruposIniciais];
+            localStorage.setItem('gruposMusicais', JSON.stringify(grupos));
+            const select = document.getElementById('grupo');
+            if (select) {
+                const v = select.value;
+                select.innerHTML = '<option value="">Selecione...</option>';
+                grupos.forEach(g => { select.innerHTML += `<option value="${g}">${g}</option>`; });
+                if (v && grupos.includes(v)) select.value = v;
+            }
+        }
+
+        function gerarObrasIniciais() {
+            const obras = [];
+            for (let i = 1; i <= 479; i++) {
+                const compIndex = Math.floor(Math.random() * compositores.length);
+                const catIndex = Math.floor(Math.random() * pastas.length);
+                const edIndex = Math.floor(Math.random() * editoras.length);
+                const grupoIndex = Math.floor(Math.random() * grupos.length);
+                
+                let titulo = `Obra Musical No ${i}`;
+                if (i % 3 === 0) titulo = `Sinfonia em ${String.fromCharCode(65 + Math.floor(Math.random() * 7))} Maior`;
+                if (i % 5 === 0) titulo = `Concerto para ${Math.random() > 0.5 ? 'Violino' : 'Piano'}`;
+                if (i % 7 === 0) titulo = `Sonata No ${Math.floor(Math.random() * 20) + 1}`;
+                
+                const compositorNome = compositores[compIndex];
+                const dadosCompositor = obterDadosCompositor(compositorNome);
+                
+                obras.push({
+                    id: i,
+                    tombo: String(i).padStart(3, '0'),
+                    titulo: `${titulo} - Op. ${Math.floor(Math.random() * 100) + 1}`,
+                    compositor: compositorNome,
+                    compositorBirth: dadosCompositor.birth,
+                    compositorDeath: dadosCompositor.death,
+                    categoria: pastas[catIndex],
+                    editora: editoras[edIndex],
+                    grupo: grupos[grupoIndex],
+                    obs: "",
+                    qrData: `https://acervo.escolademusica.sp.gov.br/obra/${i}`
+                });
+            }
+            return obras;
+        }
+
+
+
+        // ============ USUÁRIOS E LOGIN ============
+
+        let usuarios = [];
+        
+        function carregarUsuarios() {
+            const salvos = localStorage.getItem('usuarios');
+            if (salvos) {
+                usuarios = JSON.parse(salvos);
+            } else {
+                usuarios = [
+                    { id: 1, nome: "Administrador - Leandro", login: "admin", senha: "admin123", tipo: "admin" },
+                    { id: 2, nome: "Biblioteca", login: "biblioteca", senha: "music@2024", tipo: "user" }
+                ];
+                localStorage.setItem('usuarios', JSON.stringify(usuarios));
+            }
+        }
+        
+        function salvarUsuarios() {
+            localStorage.setItem('usuarios', JSON.stringify(usuarios));
+        }
+        
+        function fazerLogin() {
+            carregarUsuarios();
+            const login = document.getElementById('loginUser').value;
+            const senha = document.getElementById('loginPass').value;
+            const usuario = usuarios.find(u => u.login === login && u.senha === senha);
+            
+            if (usuario) {
+                currentUser = usuario;
+                document.getElementById('userName').innerHTML = usuario.nome;
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('mainContent').style.display = 'block';
+                carregarDados();
+                
+                const adminBtns = document.querySelectorAll('.admin-only');
+                if (usuario.tipo === 'admin') {
+                    adminBtns.forEach(btn => btn.style.display = 'inline-flex');
+                } else {
+                    adminBtns.forEach(btn => btn.style.display = 'none');
+                }
+            } else {
+                document.getElementById('loginError').innerHTML = 'Usuário ou senha inválidos!';
+            }
+        }
+        
+        function fazerLogout() {
+            currentUser = null;
+            document.getElementById('loginScreen').style.display = 'flex';
+            document.getElementById('mainContent').style.display = 'none';
+            document.getElementById('loginUser').value = '';
+            document.getElementById('loginPass').value = '';
+            document.getElementById('loginError').innerHTML = '';
+        }
+
+
+        // ============ GERENCIAR USUÁRIOS ============
+
+        function abrirGerenciarUsuarios() {
+            atualizarTabelaUsuarios();
+            document.getElementById('modalUsuarios').style.display = 'flex';
+        }
+        
+        function atualizarTabelaUsuarios() {
+            const tbody = document.getElementById('tabelaUsuarios');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            usuarios.forEach(user => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${user.id}</td>
+                    <td>${user.nome}</td>
+                    <td>${user.login}</td>
+                    <td>${user.tipo === 'admin' ? '👑 Administrador - Leandro' : '👤 Usuário'}</td>
+                    <td>
+                        <button class="btn-small btn-info" onclick="editarUsuario(${user.id})">✏️</button>
+                        <button class="btn-small btn-danger" onclick="excluirUsuario(${user.id})">🗑️</button>
+                    </td>
+                `;
+            });
+        }
+        
+        function abrirNovoUsuario() {
+            document.getElementById('modalUsuarioTitulo').innerHTML = '👤 Novo Usuário';
+            document.getElementById('usuarioEditId').value = '';
+            document.getElementById('usuarioNome').value = '';
+            document.getElementById('usuarioLogin').value = '';
+            document.getElementById('usuarioSenha').value = '';
+            document.getElementById('usuarioTipo').value = 'user';
+            document.getElementById('modalFormUsuario').style.display = 'flex';
+        }
+        
+        function editarUsuario(id) {
+            const user = usuarios.find(u => u.id === id);
+            if (user) {
+                document.getElementById('modalUsuarioTitulo').innerHTML = '✏️ Editar Usuário';
+                document.getElementById('usuarioEditId').value = user.id;
+                document.getElementById('usuarioNome').value = user.nome;
+                document.getElementById('usuarioLogin').value = user.login;
+                document.getElementById('usuarioSenha').value = '';
+                document.getElementById('usuarioTipo').value = user.tipo;
+                document.getElementById('modalFormUsuario').style.display = 'flex';
+            }
+        }
+        
+        function salvarUsuario(event) {
+            event.preventDefault();
+            const id = document.getElementById('usuarioEditId').value;
+            const nome = document.getElementById('usuarioNome').value.trim();
+            const login = document.getElementById('usuarioLogin').value.trim();
+            const senha = document.getElementById('usuarioSenha').value;
+            const tipo = document.getElementById('usuarioTipo').value;
+            
+            if (!nome || !login) { alert('Nome e Login são obrigatórios!'); return; }
+            
+            if (id) {
+                const index = usuarios.findIndex(u => u.id == id);
+                if (index !== -1) {
+                    usuarios[index].nome = nome;
+                    usuarios[index].login = login;
+                    usuarios[index].tipo = tipo;
+                    if (senha) usuarios[index].senha = senha;
+                    alert('✅ Usuário editado!');
+                }
+            } else {
+                if (!senha) { alert('Senha obrigatória!'); return; }
+                const novoId = Math.max(...usuarios.map(u => u.id)) + 1;
+                usuarios.push({ id: novoId, nome: nome, login: login, senha: senha, tipo: tipo });
+                alert('✅ Novo usuário criado!');
+            }
+            salvarUsuarios();
+            atualizarTabelaUsuarios();
+            fecharModalFormUsuario();
+        }
+        
+        function excluirUsuario(id) {
+            const user = usuarios.find(u => u.id === id);
+            if (user.login === 'admin') { alert('❌ Não excluir admin!'); return; }
+            if (confirm(`Excluir "${user.nome}"?`)) {
+                usuarios = usuarios.filter(u => u.id !== id);
+                salvarUsuarios();
+                atualizarTabelaUsuarios();
+                alert('✅ Usuário excluído!');
+            }
+        }
+        
+        function fecharModalUsuarios() { document.getElementById('modalUsuarios').style.display = 'none'; }
+        function fecharModalFormUsuario() { document.getElementById('modalFormUsuario').style.display = 'none'; }
+
+
+        // ============ FUNÇÕES PRINCIPAIS ============
+
+        function carregarDados() {
+            carregarUsuarios();
+            carregarCompositores();
+            carregarEditoras();
+            carregarGrupos();
+            carregarPastas();
+            
+            const s = localStorage.getItem('materiaisMusicais');
+            if (s) {
+                materiais = JSON.parse(s);
+            } else {
+                materiais = gerarObrasIniciais();
+                localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+            }
+            atualizarTabela();
+        }
+
+        function salvarDadosLocal() {
+            localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+            alert('✅ Backup local realizado!');
+        }
+
+        function restaurarBackup() {
+            if (confirm('Restaurar backup local?')) {
+                carregarDados();
+                alert('✅ Backup restaurado!');
+            }
+        }
+
+        function filtrarMateriais() {
+            let f = [...materiais];
+            if (termoPesquisa) {
+                const t = termoPesquisa.toLowerCase();
+                f = f.filter(m => 
+                    m.titulo.toLowerCase().includes(t) || 
+                    m.compositor.toLowerCase().includes(t) || 
+                    m.editora.toLowerCase().includes(t) || 
+                    m.grupo.toLowerCase().includes(t) || 
+                    m.categoria.toLowerCase().includes(t)
+                );
+            }
+            return f;
+        }
+
+        let currentQRMaterial = null;
+        let qrcodeObj = null;
+        
+        function mostrarQRCode(m) {
+            try {
+                currentQRMaterial = m;
+                let tituloReduzido = m.titulo.length > 20 ? m.titulo.substring(0, 17) + '...' : m.titulo;
+                let compositorReduzido = m.compositor.length > 25 ? m.compositor.substring(0, 22) + '...' : m.compositor;
+                const textoQR = `${m.id}|${m.tombo}|${m.categoria}|${tituloReduzido}|${compositorReduzido}`;
+                
+                document.getElementById('qrTitulo').innerHTML = `<strong>${m.titulo.substring(0, 50)}</strong><br>ID: ${m.id} | Tombo: ${m.tombo}`;
+                const container = document.getElementById('qrCodeContainer');
+                container.innerHTML = '';
+                qrcodeObj = new QRCode(container, {
+                    text: textoQR,
+                    width: 180,
+                    height: 180,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.L
+                });
+                document.getElementById('modalQR').style.display = 'flex';
+            } catch (erro) {
+                try {
+                    const textoMinimo = `${m.id}|${m.tombo}`;
+                    const container = document.getElementById('qrCodeContainer');
+                    container.innerHTML = '';
+                    qrcodeObj = new QRCode(container, { text: textoMinimo, width: 180, height: 180 });
+                    document.getElementById('modalQR').style.display = 'flex';
+                } catch (erro2) { alert('Erro ao gerar QR Code!'); }
+            }
+        }
+        
+        function baixarQRCode() {
+            if (!currentQRMaterial) { alert('Nenhum QR Code!'); return; }
+            try {
+                const status = calcularStatusECAD(currentQRMaterial.compositorDeath);
+                let infoTexto = `ID: ${currentQRMaterial.id}
+TOMBO: ${currentQRMaterial.tombo}
+PASTA: ${currentQRMaterial.categoria}
+TÍTULO: ${currentQRMaterial.titulo}
+COMPOSITOR: ${currentQRMaterial.compositor}
+EDITORA: ${currentQRMaterial.editora}
+GRUPO: ${currentQRMaterial.grupo}
+STATUS ECAD: ${status.text}`;
+
+                if (currentQRMaterial.obs && currentQRMaterial.obs.trim() !== '') {
+                    infoTexto += `\n\n📝 OBSERVAÇÕES:\n${currentQRMaterial.obs}`;
+                } else {
+                    infoTexto += `\n\n📝 OBSERVAÇÕES:\n(Nenhuma observação registrada)`;
+                }
+                infoTexto += `\n\n📅 Gerado em: ${new Date().toLocaleString()}`;
+                
+                const canvas = document.querySelector('#qrCodeContainer canvas');
+                if (canvas) {
+                    const link = document.createElement('a');
+                    link.download = `qr_obra_${currentQRMaterial.id}_${currentQRMaterial.tombo}.png`;
+                    link.href = canvas.toDataURL();
+                    link.click();
+                    const blob = new Blob([infoTexto], { type: 'text/plain;charset=utf-8' });
+                    const txtLink = document.createElement('a');
+                    txtLink.href = URL.createObjectURL(blob);
+                    txtLink.download = `obra_${currentQRMaterial.id}_${currentQRMaterial.tombo}.txt`;
+                    txtLink.click();
+                    alert('✅ QR Code baixado!');
+                }
+            } catch (erro) { alert('Erro ao baixar: ' + erro.message); }
+        }
+        
+        function fecharModalQR() { 
+            document.getElementById('modalQR').style.display = 'none'; 
+            currentQRMaterial = null; 
+        }
+
+        function mostrarObservacoes(material) {
+            document.getElementById('obsTitulo').innerHTML = material.titulo;
+            document.getElementById('obsTexto').innerHTML = material.obs || '<i>Nenhuma observação</i>';
+            document.getElementById('obsId').innerHTML = material.id;
+            document.getElementById('obsTombo').innerHTML = material.tombo;
+            document.getElementById('modalObservacoes').style.display = 'flex';
+        }
+        
+        function fecharModalObservacoes() {
+            document.getElementById('modalObservacoes').style.display = 'none';
+        }
+
+        function atualizarTabela() {
+            const estavaEmModoSelecao = modoSelecao;
+            const f = filtrarMateriais();
+            const tbody = document.getElementById('tabelaCorpo');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            
+            f.forEach(m => {
+                const status = calcularStatusECAD(m.compositorDeath);
+                const row = tbody.insertRow();
+                row.setAttribute('data-id', m.id);
+                row.onclick = () => { selectedId = m.id; document.querySelectorAll('#tabelaCorpo tr').forEach(r => r.classList.remove('selected')); row.classList.add('selected'); };
+                row.insertCell(0).innerHTML = m.id;
+                row.insertCell(1).innerHTML = m.tombo;
+                row.insertCell(2).innerHTML = m.titulo.length > 45 ? m.titulo.substring(0, 45) + '...' : m.titulo;
+                row.insertCell(3).innerHTML = m.compositor;
+                row.insertCell(4).innerHTML = m.categoria;
+                row.insertCell(5).innerHTML = m.editora;
+                row.insertCell(6).innerHTML = m.grupo;
+                row.insertCell(7).innerHTML = `<span class="${status.class}">${status.text}</span>`;
+                const q = row.insertCell(8);
+                q.className = 'qr-code-cell';
+                q.innerHTML = '<span style="cursor:pointer;">📱 QR Code</span>';
+                q.onclick = (e) => { e.stopPropagation(); mostrarQRCode(m); };
+            });
+            
+            document.getElementById('totalObras').innerText = materiais.length;
+            document.getElementById('resultadoContador').innerHTML = `${f.length} resultados`;
+            
+            if (estavaEmModoSelecao) {
+                setTimeout(() => { adicionarCheckboxesTabela(); }, 50);
+            }
+        }
+
+        function abrirNovo() {
+            editandoId = null;
+            document.getElementById('modalTitulo').innerHTML = '📝 Novo Material';
+            document.getElementById('id').value = materiais.length + 1;
+            document.getElementById('tombo').value = String(materiais.length + 1).padStart(3, '0');
+            document.getElementById('titulo').value = '';
+            document.getElementById('compositor').value = '';
+            document.getElementById('compositorBirth').value = '';
+            document.getElementById('compositorDeath').value = '';
+            document.getElementById('compositorStatus').value = '';
+            document.getElementById('categoria').value = '';
+            document.getElementById('editora').value = '';
+            document.getElementById('grupo').value = '';
+            document.getElementById('obs').value = '';
+            document.getElementById('modalCadastro').style.display = 'flex';
+        }
+
+        function abrirEdicao() {
+            if (!selectedId) { alert('Selecione um item!'); return; }
+            const m = materiais.find(m => m.id === selectedId);
+            if (m) {
+                editandoId = m.id;
+                document.getElementById('modalTitulo').innerHTML = '✏️ Editar Material';
+                document.getElementById('id').value = m.id;
+                document.getElementById('tombo').value = m.tombo;
+                document.getElementById('titulo').value = m.titulo;
+                document.getElementById('compositor').value = m.compositor;
+                document.getElementById('compositorBirth').value = m.compositorBirth || '';
+                document.getElementById('compositorDeath').value = m.compositorDeath || '';
+                const status = calcularStatusECAD(m.compositorDeath);
+                document.getElementById('compositorStatus').value = status.text;
+                document.getElementById('categoria').value = m.categoria;
+                document.getElementById('editora').value = m.editora;
+                document.getElementById('grupo').value = m.grupo;
+                document.getElementById('obs').value = m.obs || '';
+                document.getElementById('modalCadastro').style.display = 'flex';
+            }
+        }
+
+        function salvarMaterial(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('id').value);
+            const m = {
+                id: id,
+                tombo: document.getElementById('tombo').value,
+                titulo: document.getElementById('titulo').value,
+                compositor: document.getElementById('compositor').value,
+                compositorBirth: document.getElementById('compositorBirth').value ? parseInt(document.getElementById('compositorBirth').value) : null,
+                compositorDeath: document.getElementById('compositorDeath').value ? parseInt(document.getElementById('compositorDeath').value) : null,
+                categoria: document.getElementById('categoria').value,
+                editora: document.getElementById('editora').value,
+                grupo: document.getElementById('grupo').value,
+                obs: document.getElementById('obs').value,
+                qrData: `https://acervo.escolademusica.sp.gov.br/obra/${id}`
+            };
+            if (!m.titulo) { alert('Título obrigatório!'); return; }
+            
+            const index = materiais.findIndex(mt => mt.id === m.id);
+            if (index !== -1) {
+                materiais[index] = m;
+                alert('✅ Material alterado!');
+            } else {
+                materiais.push(m);
+                alert('✅ Novo material cadastrado!');
+            }
+            materiais.sort((a, b) => a.id - b.id);
+            localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+            fecharModal();
+            atualizarTabela();
+        }
+
+        function excluirMaterial() {
+            if (!selectedId) { alert('Selecione um item!'); return; }
+            if (confirm('Excluir?')) {
+                materiais = materiais.filter(m => m.id !== selectedId);
+                localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+                selectedId = null;
+                atualizarTabela();
+                alert('✅ Excluído!');
+            }
+        }
+
+        function gerarRelatorioPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            doc.setFontSize(18);
+            doc.setTextColor(233, 69, 96);
+            doc.text('Acervo Escola Municipal de Música SP', 14, 20);
+            doc.setFontSize(12);
+            doc.setTextColor(100, 100, 100);
+            doc.text(`Relatório - ${new Date().toLocaleDateString()}`, 14, 30);
+            doc.text(`Total de Obras: ${materiais.length}`, 14, 38);
+            
+            const f = filtrarMateriais();
+            const cols = ["ID", "Tombo", "Título", "Compositor", "Pasta", "Editora", "Grupo", "Status ECAD"];
+            const rows = f.map(m => {
+                const status = calcularStatusECAD(m.compositorDeath);
+                return [m.id, m.tombo, m.titulo, m.compositor, m.categoria, m.editora, m.grupo, status.text];
+            });
+            
+            doc.autoTable({
+                startY: 45,
+                head: [cols],
+                body: rows,
+                theme: 'striped',
+                headStyles: { fillColor: [15, 52, 96], textColor: [255, 255, 255] },
+                styles: { fontSize: 8, cellPadding: 2 },
+                columnStyles: { 2: { cellWidth: 50 }, 3: { cellWidth: 45 } }
+            });
+            doc.save(`acervo_${new Date().toISOString().slice(0, 10)}.pdf`);
+        }
+
+        function importarMateriais() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json,.csv,.xlsx,.xls';
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                const fileName = file.name;
+                const fileExt = fileName.split('.').pop().toLowerCase();
+                const reader = new FileReader();
+                
+                reader.onload = function(ev) {
+                    try {
+                        let novosMateriais = [];
+                        
+                        if (fileExt === 'json') {
+                            const dados = JSON.parse(ev.target.result);
+                            if (Array.isArray(dados)) novosMateriais = dados;
+                            else { alert('JSON inválido!'); return; }
+                        } 
+                        else if (fileExt === 'csv') {
+                            const texto = ev.target.result;
+                            const linhas = texto.split('\n');
+                            for (let i = 1; i < linhas.length; i++) {
+                                if (linhas[i].trim() === '') continue;
+                                const colunas = linhas[i].split(',');
+                                if (colunas.length >= 7) {
+                                    novosMateriais.push({
+                                        id: parseInt(colunas[0]) || materiais.length + i,
+                                        tombo: colunas[1]?.trim() || String(materiais.length + i).padStart(3, '0'),
+                                        titulo: colunas[2]?.trim() || '',
+                                        compositor: colunas[3]?.trim() || (compositores[0] || ''),
+                                        categoria: colunas[4]?.trim() || (pastas[0] || ''),
+                                        editora: colunas[5]?.trim() || (editoras[0] || ''),
+                                        grupo: colunas[6]?.trim() || (grupos[0] || ''),
+                                        obs: colunas[7]?.trim() || '',
+                                        qrData: `https://acervo.escolademusica.sp.gov.br/obra/${parseInt(colunas[0]) || materiais.length + i}`
+                                    });
+                                }
+                            }
+                        } 
+                        else if (fileExt === 'xlsx' || fileExt === 'xls') {
+                            const data = new Uint8Array(ev.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const primeiraPlanilha = workbook.Sheets[workbook.SheetNames[0]];
+                            const dados = XLSX.utils.sheet_to_json(primeiraPlanilha, { header: 1 });
+                            if (!dados || dados.length < 2) { alert('Excel vazio!'); return; }
+                            for (let i = 1; i < dados.length; i++) {
+                                const linha = dados[i];
+                                if (!linha || linha.length < 7) continue;
+                                if (linha[0] === undefined || linha[0] === '') continue;
+                                novosMateriais.push({
+                                    id: parseInt(linha[0]) || materiais.length + i,
+                                    tombo: linha[1]?.toString().trim() || String(materiais.length + i).padStart(3, '0'),
+                                    titulo: linha[2]?.toString().trim() || '',
+                                    compositor: linha[3]?.toString().trim() || (compositores[0] || ''),
+                                    categoria: linha[4]?.toString().trim() || (pastas[0] || ''),
+                                    editora: linha[5]?.toString().trim() || (editoras[0] || ''),
+                                    grupo: linha[6]?.toString().trim() || (grupos[0] || ''),
+                                    obs: linha[7]?.toString().trim() || '',
+                                    qrData: `https://acervo.escolademusica.sp.gov.br/obra/${parseInt(linha[0]) || materiais.length + i}`
+                                });
+                            }
+                        } 
+                        else { alert('Formato não suportado!'); return; }
+                        
+                        if (novosMateriais.length === 0) { alert('Nenhum material encontrado!'); return; }
+                        
+                        let duplicados = 0, adicionados = 0;
+                        for (const novo of novosMateriais) {
+                            const existe = materiais.some(m => m.id === novo.id || m.tombo === novo.tombo);
+                            if (!existe && novo.titulo) {
+                                materiais.push(novo);
+                                adicionados++;
+                            } else { duplicados++; }
+                        }
+                        materiais.sort((a, b) => a.id - b.id);
+                        localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+                        atualizarTabela();
+                        alert(`📥 Importação concluída!\n✅ Adicionados: ${adicionados}\n⚠️ Ignorados: ${duplicados}`);
+                    } catch (erro) { alert('Erro ao importar: ' + erro.message); }
+                };
+                if (fileExt === 'xlsx' || fileExt === 'xls') { reader.readAsArrayBuffer(file); }
+                else { reader.readAsText(file, 'UTF-8'); }
+            };
+            input.click();
+        }
+
+
+        // ============ GERENCIAR EDITORAS ============
+
+        let termoPesquisaEditora = '';
+        function carregarEditorasGerenciar() {
+            const s = localStorage.getItem('editorasMusicais');
+            editoras = s ? JSON.parse(s) : [...editorasIniciais];
+            const container = document.getElementById('listaEditoras');
+            if (container) {
+                container.innerHTML = '';
+                editoras.forEach((e, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-item';
+                    div.innerHTML = `<span class="admin-name">${e}</span><div class="admin-actions"><button onclick="editarEditoraGerenciar(${i})">✏️</button><button onclick="excluirEditoraGerenciar(${i})">🗑️</button></div>`;
+                    container.appendChild(div);
+                });
+            }
+        }
+        
+        function editarEditoraGerenciar(idx) {
+            const nome = prompt('Editar editora:', editoras[idx]);
+            if (nome && nome.trim()) {
+                editoras[idx] = nome.trim();
+                localStorage.setItem('editorasMusicais', JSON.stringify(editoras));
+                carregarEditorasGerenciar();
+                carregarEditoras();
+            }
+        }
+        
+        function excluirEditoraGerenciar(idx) {
+            if (confirm(`Excluir "${editoras[idx]}"?`)) {
+                editoras.splice(idx, 1);
+                localStorage.setItem('editorasMusicais', JSON.stringify(editoras));
+                carregarEditorasGerenciar();
+                carregarEditoras();
+            }
+        }
+        
+        function abrirModalEditoraGerenciar() {
+            const nome = prompt('Nova editora:');
+            if (nome && nome.trim()) {
+                editoras.push(nome.trim());
+                editoras.sort();
+                localStorage.setItem('editorasMusicais', JSON.stringify(editoras));
+                carregarEditorasGerenciar();
+                carregarEditoras();
+            }
+        }
+
+
+        // ============ GERENCIAR GRUPOS ============
+
+        let termoPesquisaGrupo = '';
+        function carregarGruposGerenciar() {
+            const s = localStorage.getItem('gruposMusicais');
+            grupos = s ? JSON.parse(s) : [...gruposIniciais];
+            const container = document.getElementById('listaGrupos');
+            if (container) {
+                container.innerHTML = '';
+                grupos.forEach((g, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-item';
+                    div.innerHTML = `<span class="admin-name">${g}</span><div class="admin-actions"><button onclick="editarGrupoGerenciar(${i})">✏️</button><button onclick="excluirGrupoGerenciar(${i})">🗑️</button></div>`;
+                    container.appendChild(div);
+                });
+            }
+        }
+        
+        function editarGrupoGerenciar(idx) {
+            const nome = prompt('Editar grupo:', grupos[idx]);
+            if (nome && nome.trim()) {
+                grupos[idx] = nome.trim();
+                localStorage.setItem('gruposMusicais', JSON.stringify(grupos));
+                carregarGruposGerenciar();
+                carregarGrupos();
+            }
+        }
+        
+        function excluirGrupoGerenciar(idx) {
+            if (confirm(`Excluir "${grupos[idx]}"?`)) {
+                grupos.splice(idx, 1);
+                localStorage.setItem('gruposMusicais', JSON.stringify(grupos));
+                carregarGruposGerenciar();
+                carregarGrupos();
+            }
+        }
+        
+        function abrirModalGrupoGerenciar() {
+            const nome = prompt('Novo grupo:');
+            if (nome && nome.trim()) {
+                grupos.push(nome.trim());
+                grupos.sort();
+                localStorage.setItem('gruposMusicais', JSON.stringify(grupos));
+                carregarGruposGerenciar();
+                carregarGrupos();
+            }
+        }
+
+
+        // ============ GERENCIAR PASTAS ============
+
+        let termoPesquisaPasta = '';
+        function carregarPastasGerenciar() {
+            const s = localStorage.getItem('pastasMusicais');
+            pastas = s ? JSON.parse(s) : [...pastasIniciais];
+            const container = document.getElementById('listaPastas');
+            if (container) {
+                container.innerHTML = '';
+                pastas.forEach((p, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-item';
+                    div.innerHTML = `<span class="admin-name">${p}</span><div class="admin-actions"><button onclick="editarPastaGerenciar(${i})">✏️</button><button onclick="excluirPastaGerenciar(${i})">🗑️</button></div>`;
+                    container.appendChild(div);
+                });
+            }
+        }
+        
+        function editarPastaGerenciar(idx) {
+            const nome = prompt('Editar pasta:', pastas[idx]);
+            if (nome && nome.trim()) {
+                pastas[idx] = nome.trim().toUpperCase();
+                localStorage.setItem('pastasMusicais', JSON.stringify(pastas));
+                carregarPastasGerenciar();
+                carregarPastas();
+            }
+        }
+        
+        function excluirPastaGerenciar(idx) {
+            if (confirm(`Excluir "${pastas[idx]}"?`)) {
+                pastas.splice(idx, 1);
+                localStorage.setItem('pastasMusicais', JSON.stringify(pastas));
+                carregarPastasGerenciar();
+                carregarPastas();
+            }
+        }
+        
+        function abrirModalPastaGerenciar() {
+            const nome = prompt('Nova pasta (ex: A0001):');
+            if (nome && nome.trim()) {
+                pastas.push(nome.trim().toUpperCase());
+                pastas.sort();
+                localStorage.setItem('pastasMusicais', JSON.stringify(pastas));
+                carregarPastasGerenciar();
+                carregarPastas();
+            }
+        }
+
+
+        // ============ GERENCIAR COMPOSITORES ============
+
+        function carregarCompositoresGerenciar() {
+            const container = document.getElementById('listaCompositores');
+            if (container) {
+                container.innerHTML = '';
+                compositores.forEach((c, i) => {
+                    const div = document.createElement('div');
+                    div.className = 'admin-item';
+                    div.innerHTML = `<span class="admin-name">${c}</span><div class="admin-actions"><button onclick="editarCompositorGerenciar(${i})">✏️</button><button onclick="excluirCompositorGerenciar(${i})">🗑️</button></div>`;
+                    container.appendChild(div);
+                });
+            }
+        }
+        
+        function editarCompositorGerenciar(idx) {
+            const nome = prompt('Editar compositor:', compositores[idx]);
+            if (nome && nome.trim()) {
+                compositores[idx] = nome.trim();
+                localStorage.setItem('compositoresMusicais', JSON.stringify(compositores));
+                carregarCompositoresGerenciar();
+                carregarCompositores();
+            }
+        }
+        
+        function excluirCompositorGerenciar(idx) {
+            if (confirm(`Excluir "${compositores[idx]}"?`)) {
+                compositores.splice(idx, 1);
+                localStorage.setItem('compositoresMusicais', JSON.stringify(compositores));
+                carregarCompositoresGerenciar();
+                carregarCompositores();
+            }
+        }
+        
+        function abrirModalCompositorGerenciar() {
+            const nome = prompt('Novo compositor:');
+            if (nome && nome.trim()) {
+                compositores.push(nome.trim());
+                compositores.sort();
+                localStorage.setItem('compositoresMusicais', JSON.stringify(compositores));
+                carregarCompositoresGerenciar();
+                carregarCompositores();
+            }
+        }
+
+
+        // ============ EXCLUSÃO EM LOTE ============
+
+        function toggleModoSelecao() {
+            modoSelecao = !modoSelecao;
+            const batchActions = document.getElementById('batchActions');
+            const btnSelecionar = document.getElementById('btnSelecionarLote');
+            
+            if (modoSelecao) {
+                batchActions.classList.add('show');
+                btnSelecionar.textContent = '❌ Cancelar Seleção';
+                btnSelecionar.style.background = '#e74c3c';
+                adicionarCheckboxesTabela();
+            } else {
+                cancelarSelecao();
+                batchActions.classList.remove('show');
+                btnSelecionar.textContent = '☑️ Selecionar Lote';
+                btnSelecionar.style.background = '#3498db';
+                removerCheckboxesTabela();
+            }
+        }
+        
+        function adicionarCheckboxesTabela() {
+            const cabecalho = document.querySelector('#tabelaMateriais thead tr');
+            const primeiraColuna = cabecalho.querySelector('th:first-child');
+            
+            if (!cabecalho.querySelector('.checkbox-col')) {
+                const th = document.createElement('th');
+                th.className = 'checkbox-col';
+                th.style.width = '40px';
+                th.innerHTML = '☑️';
+                cabecalho.insertBefore(th, primeiraColuna);
+            }
+            
+            const linhas = document.querySelectorAll('#tabelaCorpo tr');
+            linhas.forEach(row => {
+                if (!row.querySelector('.checkbox-cell')) {
+                    const td = document.createElement('td');
+                    td.className = 'checkbox-cell';
+                    td.style.textAlign = 'center';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.className = 'select-checkbox';
+                    checkbox.setAttribute('data-id', row.getAttribute('data-id'));
+                    checkbox.onchange = function() {
+                        const id = parseInt(this.getAttribute('data-id'));
+                        if (this.checked) { itemsSelecionados.add(id); }
+                        else { itemsSelecionados.delete(id); }
+                        atualizarContadorSelecao();
+                        atualizarCheckboxTodos();
+                    };
+                    td.appendChild(checkbox);
+                    row.insertBefore(td, row.firstChild);
+                }
+            });
+            atualizarContadorSelecao();
+        }
+        
+        function removerCheckboxesTabela() {
+            const cabecalho = document.querySelector('#tabelaMateriais thead tr');
+            const thCheckbox = cabecalho.querySelector('.checkbox-col');
+            if (thCheckbox) thCheckbox.remove();
+            document.querySelectorAll('#tabelaCorpo tr .checkbox-cell').forEach(cell => cell.remove());
+        }
+        
+        function atualizarContadorSelecao() {
+            const count = itemsSelecionados.size;
+            document.getElementById('batchCount').innerHTML = `${count} selecionado${count !== 1 ? 's' : ''}`;
+            const btnExcluir = document.getElementById('btnExcluirSelecionados');
+            if (count > 0) {
+                btnExcluir.disabled = false;
+                btnExcluir.style.opacity = '1';
+            } else {
+                btnExcluir.disabled = true;
+                btnExcluir.style.opacity = '0.5';
+            }
+        }
+        
+        function atualizarCheckboxTodos() {
+            const checkboxes = document.querySelectorAll('#tabelaCorpo .select-checkbox');
+            const selectAll = document.getElementById('selectAllCheckbox');
+            if (selectAll) {
+                const todosCheckados = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
+                selectAll.checked = todosCheckados;
+                selectAll.indeterminate = !todosCheckados && Array.from(checkboxes).some(cb => cb.checked);
+            }
+        }
+        
+        function selecionarTodos() {
+            const selectAll = document.getElementById('selectAllCheckbox');
+            const checkboxes = document.querySelectorAll('#tabelaCorpo .select-checkbox');
+            const marcar = selectAll.checked;
+            
+            checkboxes.forEach(cb => {
+                cb.checked = marcar;
+                const id = parseInt(cb.getAttribute('data-id'));
+                if (marcar) { itemsSelecionados.add(id); }
+                else { itemsSelecionados.delete(id); }
+            });
+            atualizarContadorSelecao();
+        }
+        
+        function excluirSelecionados() {
+            if (itemsSelecionados.size === 0) {
+                alert('Nenhum item selecionado!');
+                return;
+            }
+            
+            const confirmMsg = `⚠️ ATENÇÃO!\n\nVocê está prestes a excluir ${itemsSelecionados.size} material(is) permanentemente.\n\nEsta ação não pode ser desfeita!\n\nDeseja continuar?`;
+            
+            if (confirm(confirmMsg)) {
+                materiais = materiais.filter(m => !itemsSelecionados.has(m.id));
+                localStorage.setItem('materiaisMusicais', JSON.stringify(materiais));
+                itemsSelecionados.clear();
+                atualizarTabela();
+                cancelarSelecao();
+                alert(`✅ Materiais excluídos com sucesso!`);
+            }
+        }
+        
+        function cancelarSelecao() {
+            itemsSelecionados.clear();
+            modoSelecao = false;
+            const batchActions = document.getElementById('batchActions');
+            const btnSelecionar = document.getElementById('btnSelecionarLote');
+            batchActions.classList.remove('show');
+            btnSelecionar.textContent = '☑️ Selecionar Lote';
+            btnSelecionar.style.background = '#3498db';
+            removerCheckboxesTabela();
+        }
+
+        function fecharModal() { document.getElementById('modalCadastro').style.display = 'none'; }
+        function atualizarRelogio() {
+            const a = new Date();
+            document.getElementById('relogio').innerHTML = `${String(a.getHours()).padStart(2,'0')}:${String(a.getMinutes()).padStart(2,'0')}:${String(a.getSeconds()).padStart(2,'0')}`;
+        }
+
+
+        // ============ EVENTOS ============
+
+        document.getElementById('btnLogin').addEventListener('click', fazerLogin);
+        document.getElementById('btnLogout').addEventListener('click', fazerLogout);
+        document.getElementById('pesquisaInput').addEventListener('input', e => { termoPesquisa = e.target.value; atualizarTabela(); });
+        document.querySelectorAll('.filter-btn').forEach(b => {
+            b.addEventListener('click', function() {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                filtroAtual = this.getAttribute('data-filtro');
+                atualizarTabela();
+            });
+        });
+        document.getElementById('btnNovo').addEventListener('click', abrirNovo);
+        document.getElementById('btnEditar').addEventListener('click', abrirEdicao);
+        document.getElementById('btnExcluir').addEventListener('click', excluirMaterial);
+        document.getElementById('btnRelatorioPDF').addEventListener('click', gerarRelatorioPDF);
+        document.getElementById('btnBackupLocal').addEventListener('click', salvarDadosLocal);
+        document.getElementById('btnRestaurar').addEventListener('click', restaurarBackup);
+        document.getElementById('fecharModal').addEventListener('click', fecharModal);
+        document.getElementById('fecharModalQR').addEventListener('click', fecharModalQR);
+        document.getElementById('btnDownloadQR').addEventListener('click', baixarQRCode);
+        document.getElementById('btnCancelarModal').addEventListener('click', fecharModal);
+        document.getElementById('formMaterial').addEventListener('submit', salvarMaterial);
+        document.getElementById('fecharModalObservacoes').addEventListener('click', fecharModalObservacoes);
+        document.getElementById('btnFecharObs').addEventListener('click', fecharModalObservacoes);
+        document.getElementById('btnBuscarCompositor').addEventListener('click', () => {
+            const nome = document.getElementById('compositor').value;
+            if (nome) buscarCompositorWiki(nome);
+            else alert('Selecione um compositor!');
+        });
+        document.getElementById('tabelaCorpo').addEventListener('dblclick', function() {
+            if (selectedId) {
+                const m = materiais.find(m => m.id === selectedId);
+                if (m) mostrarObservacoes(m);
+            }
+        });
+
+        document.getElementById('btnGerenciarCompositores').addEventListener('click', () => {
+            const s = document.getElementById('adminSectionCompositores');
+            if (s.style.display === 'none' || s.style.display === '') {
+                s.style.display = 'block';
+                carregarCompositoresGerenciar();
+            } else s.style.display = 'none';
+        });
+        document.getElementById('btnNovoCompositor').addEventListener('click', abrirModalCompositorGerenciar);
+        
+        document.getElementById('btnGerenciarEditoras').addEventListener('click', () => {
+            const s = document.getElementById('adminSectionEditoras');
+            if (s.style.display === 'none' || s.style.display === '') {
+                s.style.display = 'block';
+                carregarEditorasGerenciar();
+            } else s.style.display = 'none';
+        });
+        document.getElementById('btnNovaEditora').addEventListener('click', abrirModalEditoraGerenciar);
+        
+        document.getElementById('btnGerenciarGrupos').addEventListener('click', () => {
+            const s = document.getElementById('adminSectionGrupos');
+            if (s.style.display === 'none' || s.style.display === '') {
+                s.style.display = 'block';
+                carregarGruposGerenciar();
+            } else s.style.display = 'none';
+        });
+        document.getElementById('btnNovoGrupo').addEventListener('click', abrirModalGrupoGerenciar);
+        
+        document.getElementById('btnGerenciarPastas').addEventListener('click', () => {
+            const s = document.getElementById('adminSectionPastas');
+            if (s.style.display === 'none' || s.style.display === '') {
+                s.style.display = 'block';
+                carregarPastasGerenciar();
+            } else s.style.display = 'none';
+        });
+        document.getElementById('btnNovaPasta').addEventListener('click', abrirModalPastaGerenciar);
+        
+        document.getElementById('btnGerenciarUsuarios').addEventListener('click', abrirGerenciarUsuarios);
+        document.getElementById('fecharModalUsuarios').addEventListener('click', fecharModalUsuarios);
+        document.getElementById('btnNovoUsuario').addEventListener('click', abrirNovoUsuario);
+        document.getElementById('fecharModalFormUsuario').addEventListener('click', fecharModalFormUsuario);
+        document.getElementById('btnCancelarUsuario').addEventListener('click', fecharModalFormUsuario);
+        document.getElementById('formUsuario').addEventListener('submit', salvarUsuario);
+        
+        document.getElementById('fecharModalCompositor').addEventListener('click', () => document.getElementById('modalCompositor').style.display = 'none');
+        document.getElementById('fecharModalEditora').addEventListener('click', () => document.getElementById('modalEditora').style.display = 'none');
+        document.getElementById('fecharModalGrupo').addEventListener('click', () => document.getElementById('modalGrupo').style.display = 'none');
+        document.getElementById('fecharModalPasta').addEventListener('click', () => document.getElementById('modalPasta').style.display = 'none');
+
+        document.getElementById('btnSelecionarLote').addEventListener('click', toggleModoSelecao);
+        document.getElementById('selectAllCheckbox').addEventListener('change', selecionarTodos);
+        document.getElementById('btnExcluirSelecionados').addEventListener('click', excluirSelecionados);
+        document.getElementById('btnCancelarSelecao').addEventListener('click', cancelarSelecao);
+
+        document.getElementById('btnImportarMateriais').addEventListener('click', importarMateriais);
+        document.getElementById('btnSyncCloud').addEventListener('click', function() {
+            if (syncEnabled) {
+                alert('✅ Sistema sincronizado com a nuvem!');
+            } else {
+                alert('☁️ Sincronização não configurada. Configure o Firebase.');
+            }
+        });
+
+        window.onclick = event => {
+            if (event.target === document.getElementById('modalCadastro')) fecharModal();
+            if (event.target === document.getElementById('modalQR')) fecharModalQR();
+            if (event.target === document.getElementById('modalObservacoes')) fecharModalObservacoes();
+            if (event.target === document.getElementById('modalUsuarios')) fecharModalUsuarios();
+            if (event.target === document.getElementById('modalFormUsuario')) fecharModalFormUsuario();
+            if (event.target === document.getElementById('modalCompositor')) document.getElementById('modalCompositor').style.display = 'none';
+            if (event.target === document.getElementById('modalEditora')) document.getElementById('modalEditora').style.display = 'none';
+            if (event.target === document.getElementById('modalGrupo')) document.getElementById('modalGrupo').style.display = 'none';
+            if (event.target === document.getElementById('modalPasta')) document.getElementById('modalPasta').style.display = 'none';
+        };
+        
+        document.getElementById('loginPass').addEventListener('keypress', e => { if (e.key === 'Enter') fazerLogin(); });
+
+        initFirebase();
+        setInterval(atualizarRelogio, 1000);
+    </script>
+</body>
+</html>
